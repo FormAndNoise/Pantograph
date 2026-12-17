@@ -1,176 +1,116 @@
+<div align="center">
+
+<img src="brand/pantograph_social_preview.png" alt="Pantograph Social Preview Banner" width="100%" />
+
 # Pantograph
 
-Pantograph is a Windows‑only batch image processing and vectorization pipeline that uses a **native Rust engine** (`vpipe-cli` / `vpipe`) for all heavy‑lifting. No external binaries such as ImageMagick, Potrace, or Inkscape are required.
+### Raster in, clean vectors out. Batch line tracing with zero external dependencies.
 
-## Building and Running the Project
+By **Aarik Wells · [Form & Noise](https://github.com/FormAndNoise)**
 
-### Prerequisites
-1. **Python 3.10+** (ensure `python` or `py` is in your PATH).
-2. **Rust & Cargo** (required to compile the native Rust engine).
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows-D45500?style=flat-square)](https://github.com/FormAndNoise/Pantograph)
+[![Rust Engine](https://img.shields.io/badge/Engine-Rust%20vpipe--cli-0B0B0B?style=flat-square&logo=rust&logoColor=white)](lineforge_engine/Cargo.toml)
+[![Python 3.10+](https://img.shields.io/badge/UI-Python%203.10%2B%20%2F%20CustomTkinter-3776AB?style=flat-square&logo=python&logoColor=white)](requirements.txt)
+[![License: MIT](https://img.shields.io/badge/License-MIT-D45500.svg?style=flat-square)](LICENSE)
+
+</div>
 
 ---
 
-### Option A: Build and Package a Release Executable
-To compile the Rust engine and bundle the entire application (Python script, UI assets, and the Rust engine) into a single, self-contained Windows executable, run the provided PowerShell build script:
+## What It Does
+
+Pantograph is a Windows desktop utility for batch image preprocessing, square padding, icon round-tripping, and raster-to-vector tracing. It pairs a CustomTkinter interface with a self-contained Rust tracing engine (`vpipe-cli`) that has zero third-party crate dependencies—no ImageMagick, Potrace, or Inkscape installation is needed.
+
+<div align="center">
+  <img src="brand/pantograph_lockup_dark.png" alt="Pantograph Lockup" width="80%" />
+</div>
+
+## What Works Today
+
+- **Modular batch pipeline**: Run single files, folders, or recursive folder trees through independent toggleable stages (Preprocess, Pad, Trace to Vector, Export to Raster, and ICO Round-Trip).
+- **Native Rust vector tracer (`vpipe-cli`)**: Compiles cleanly with `cargo build --release` and outputs SVG, PDF, or EPS directly, plus optional PNG rasterization.
+- **Pillow preprocessing and ICO round-tripping**: Grayscale, auto-level, contrast stretch, median filter, blur, negate, threshold, square padding, and multi-frame `.ico` extraction/rebuilding.
+- **Release packaging script**: `build_release.ps1` compiles `vpipe-cli.exe` and packages the app into `dist_release\Pantograph.exe` via PyInstaller.
+
+*Naming note: Pantograph was originally developed as LineForge. The user-facing app and release executable use the Pantograph name; the internal Python package (`lineforge/`) and Rust crate (`lineforge_engine/`) retain their original directory names to keep existing module imports and build paths intact.*
+
+## How It Was Tested
+
+- **Engine build**: Verified `cargo build --release` compiles `vpipe-cli.exe` cleanly from `lineforge_engine/` with zero external crate dependencies.
+- **Manual batch runs**: Tested on Windows against PNG, JPG, WEBP, and ICO icon/artwork folders, checking stage outputs in `output/` and timestamped run logs in `logs/`.
+- **Known test debt**: `lineforge_engine/src/test_vectors.rs` contains 5 Rust unit tests; 2 currently pass (`test_rgba_to_grayscale`, `test_svg_export`) and 3 (`test_eps_export`, `test_trace_flat`, `test_trace_curved`) fail against the current engine output and are queued for remediation.
+
+---
+
+## Building and Running
+
+### Prerequisites
+
+- **Windows 10/11**
+- **Python 3.10+** (`python` or `py` on `PATH`)
+- **Rust & Cargo** (to compile `vpipe-cli.exe`)
+
+### Option A: Build a Standalone Release Executable
+
+Run the PowerShell build script from the repository root:
 
 ```powershell
-# Run the release build script
 .\build_release.ps1
 ```
 
-**What the script does:**
-1. Automatically compiles the Rust engine (`lineforge_engine`) in release mode using Cargo.
-2. Places the compiled binary under `bin\vpipe-cli.exe`.
-3. Upgrades pip and installs the necessary Python dependencies (`requirements.txt`) and PyInstaller.
-4. Packages everything into a single-file executable using PyInstaller.
-5. Outputs the final executable at `dist_release\LineForge.exe`.
+This script:
+1. Compiles the Rust crate in `lineforge_engine/` in release mode.
+2. Copies the compiled binary to `bin\vpipe-cli.exe`.
+3. Installs Python dependencies from `requirements.txt` and PyInstaller.
+4. Packages the GUI, assets, and Rust binary into `dist_release\Pantograph.exe`.
 
----
+### Option B: Run From Source
 
-### Option B: Running from Source (Development)
-If you want to run the project directly from source:
-
-1. **Build the Rust engine:**
+1. Build the Rust engine:
    ```powershell
    cd lineforge_engine
    cargo build --release
    cd ..
    ```
-2. **Copy the binary** into the expected search path:
+2. Copy the binary into `bin\`:
    ```powershell
-   # Create the bin folder if it doesn't exist
    if (!(Test-Path bin)) { New-Item -ItemType Directory -Path bin }
-   # Copy the compiled executable and rename it to vpipe-cli.exe
    Copy-Item lineforge_engine\target\release\vpipe-cli.exe bin\vpipe-cli.exe
    ```
-3. **Install Python dependencies:**
+3. Install Python dependencies:
    ```powershell
    pip install -r requirements.txt
    ```
-4. **Run the application:**
+4. Launch Pantograph:
    ```powershell
    python main.py
    ```
 
 ---
 
-LineForge is a modular batch image processing pipeline for preparing raster artwork for vectorisation, icon refinement, and dataset clean‑up. It provides:
+## Supported Inputs & Pipeline Stages
 
-- **Image preprocessing** – performed with Python Pillow (no external tools).
-- **Square padding / resizing**.
-- **Raster → Vector tracing** – performed by the Rust `vpipe-cli` engine, outputting SVG, PDF, or EPS.
-- **ICO round‑trip support** – extract, process, and rebuild ICOs using Pillow only.
+**Input formats**: PNG, JPG/JPEG, WEBP, BMP, TIFF, and ICO (optional frame extraction).  
+**Input modes**: Single file, folder, or recursive folder.
 
----
+Each stage can be enabled or disabled independently:
 
-## Supported Input
+1. **Preprocess** (`output/01_preprocessed/`): Grayscale, auto-level, contrast stretch, median filter, blur, negate, and threshold via Pillow.
+2. **Pad** (`output/02_padded/`): Square resize with white, black, or transparent background; PNG or JPG output with JPEG quality control.
+3. **Trace to Vector** (`output/03_vector/`): Native Rust `vpipe-cli` tracing with threshold cutoff, invert-before-threshold, turdsize speckle filter, smooth/flat toggle (`--flat`), and `svg`, `pdf`, or `eps` output.
+4. **Export to Raster** (`output/04_export_png/`, optional): Renders PNG copies directly from the Rust engine.
+5. **ICO Round-Trip** (`output/05_ico/`, optional): Extracts `.ico` frames to `output/_ico_frames/`, runs selected stages, and rebuilds `.ico` files.
 
-Formats:
-- PNG
-- JPG / JPEG
-- WEBP
-- BMP
-- TIFF
-- ICO (optional handling)
-
-Input sources:
-- Single file
-- Folder
-- Folder (recursive)
-
-The UI displays:
-```
-Found: X inputs
-```
-If zero files are found, enable recursive mode when selecting a parent folder.
+Each run writes a timestamped log file under `logs/`, with UI buttons to open the output folder, open the latest log, or clear logs.
 
 ---
 
-## Pipeline Stages
+## Role & Development Method
 
-Each stage can be enabled or disabled independently.
+**Aarik Wells · [Form & Noise](https://github.com/FormAndNoise)**
 
-### A) Preprocess
-Uses **Pillow** for:
-- Grayscale
-- Auto‑level
-- Contrast stretch
-- Median filter
-- Blur
-- Negate
-- Threshold (slider)
+I directed the product design, technical constraints, workflows, and verification for this project. AI systems generated the source code; I do not hand-write the implementation. I test each build against real workflows, log failures, and direct remediation—often using independent cross-model reviews as an extra check, not a guarantee.
 
-Outputs to `output/01_preprocessed`
+## License
 
----
-
-### B) Pad
-- Square resize
-- Background: white / black / transparent
-- Output format: PNG or JPG
-- JPEG quality control
-
-Outputs to `output/02_padded`
-
----
-
-### C) Trace → Vector
-Uses the **Rust engine (`vpipe-cli`)** to produce vector formats directly.
-Options:
-- Threshold cutoff
-- Invert before threshold
-- Turdsize
-- Smooth toggle (default smooth, `--flat` disables)
-- Output format: `svg`, `pdf`, or `eps`
-
-Outputs to `output/03_vector`
-
----
-
-### D) Export → Raster (optional)
-If you need a raster export of the vector output, the Rust engine can also render PNGs directly. Select the desired export format in the UI.
-
----
-
-## ICO Processing (Optional)
-When enabled:
-1. `.ico` files are extracted into PNG frames.
-2. Frames are processed through the selected stages.
-3. Processed frames are rebuilt into a new `.ico`.
-
-Final icons land in `output/05_ico` and temporary extracted frames can be found in `output/_ico_frames`.
-
----
-
-## Output Structure
-
-```
-output/
-├── 01_preprocessed/
-├── 02_padded/
-├── 03_vector/          (SVG/PDF/EPS)
-├── 04_export_png/      (optional PNG export)
-├── 05_ico/            (if enabled)
-└── _ico_frames/       (temporary)
-```
-
----
-
-## Dependencies
-
-The only external requirement is the **Rust engine** bundled as `vpipe-cli.exe` (automatically built or provided in releases). All other processing is performed with the standard Python library and Pillow.
-
----
-
-## Logs
-
-Each run creates a timestamped log file in:
-
-```
-logs/
-```
-
-The UI provides shortcuts to:
-- Open output folder
-- Open last log
-- Clear log
+[MIT License](LICENSE) — Copyright (c) 2026 Aarik Wells (Form & Noise).

@@ -163,7 +163,7 @@ def run_all(
         vpipe = find_vpipe()
         if not vpipe:
             if s.strict_mode:
-                raise RuntimeError("vpipe-cli (LineForge Engine) not found in bin/.")
+                raise RuntimeError("vpipe-cli (Pantograph Engine) not found in bin/.")
             log("  WARN: vpipe-cli not found - skipping Trace stage\n")
             s.do_trace = False
         else:

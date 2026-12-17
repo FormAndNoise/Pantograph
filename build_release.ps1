@@ -12,13 +12,8 @@ function Remove-IfExists([string]$p) {
 }
 
 # ---- CONFIG ----
-$AppName = "LineForge"
+$AppName = "Pantograph"
 $Entry = ".\main.py"
-
-# If $true: require NOTICE.txt + Licenses folder to exist or fail the build.
-# If $false: bundle them only if present.
-$StrictCompliance = $true
-$LicensesFolderName = "Licenses"
 
 # Build output folders
 $DistDir = ".\dist_release"
@@ -28,39 +23,18 @@ $BuildDir = ".\build_release"
 $IconPath = ".\lineforge_icon.ico"
 # -----------------
 
-Write-Host "`n== LineForge RELEASE build ==" -ForegroundColor Cyan
+Write-Host "`n== Pantograph RELEASE build ==" -ForegroundColor Cyan
 Write-Host "Project root: $PSScriptRoot`n"
 
 if (-not (Test-Path $Entry)) { Fail "Entrypoint not found: $Entry" }
 
 $Root = $PSScriptRoot
-
-# Potrace support removed – no longer required for build
-# $PotracePath = Join-Path $Root "bin\potrace.exe"
-$NoticePath = Join-Path $Root "NOTICE.txt"
-$LicensesDir = Join-Path $Root $LicensesFolderName
-
-# if (-not (Test-Path $PotracePath)) { Fail "Missing required file: $PotracePath" }
-
-# if ($StrictCompliance) {
-#   if (-not (Test-Path $NoticePath))  { Fail "Missing required file: $NoticePath" }
-#   if (-not (Test-Path $LicensesDir)) { Fail "Missing required folder: $LicensesDir" }
-# } else {
-if (-not (Test-Path $NoticePath)) { Write-Host "NOTE: NOTICE.txt not found (will not bundle)." -ForegroundColor Yellow }
-if (-not (Test-Path $LicensesDir)) { Write-Host "NOTE: $LicensesFolderName folder not found (will not bundle)." -ForegroundColor Yellow }
-# }
-
-# Potrace path resolution removed
-# $PotraceAbs = (Resolve-Path $PotracePath).Path
-$NoticeAbs = $null
-$LicensesAbs = $null
-if (Test-Path $NoticePath) { $NoticeAbs = (Resolve-Path $NoticePath).Path }
-if (Test-Path $LicensesDir) { $LicensesAbs = (Resolve-Path $LicensesDir).Path }
+$LicensePath = Join-Path $Root "LICENSE"
+$LicenseAbs = $null
+if (Test-Path $LicensePath) { $LicenseAbs = (Resolve-Path $LicensePath).Path }
 
 Write-Host "Entrypoint: $Entry"
-# Write-Host "Bundling:  $PotraceAbs"  # Potrace not bundled
-if ($NoticeAbs) { Write-Host "Bundling:  $NoticeAbs" }
-if ($LicensesAbs) { Write-Host "Bundling:  $LicensesAbs" }
+if ($LicenseAbs) { Write-Host "Bundling:  $LicenseAbs" }
 Write-Host ""
 
 Write-Host "Cleaning old RELEASE build artifacts..." -ForegroundColor Cyan
@@ -144,9 +118,8 @@ if (Test-Path $VpipePath) {
 # Bundle customtkinter assets
 $Args += @("--add-data", "$CtkPath;customtkinter")
 
-# Bundle NOTICE + Licenses if present
-if ($NoticeAbs) { $Args += @("--add-data", "$NoticeAbs;.") }
-if ($LicensesAbs) { $Args += @("--add-data", "$LicensesAbs;$LicensesFolderName") }
+# Bundle LICENSE if present
+if ($LicenseAbs) { $Args += @("--add-data", "$LicenseAbs;.") }
 
 # Entrypoint
 $Args += $Entry

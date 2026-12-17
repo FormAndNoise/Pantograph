@@ -220,7 +220,7 @@ class App(ctk.CTk):
         except Exception:
             pass
             
-        lbl_app_title = ctk.CTkLabel(header_frame, text="LineForge", font=ctk.CTkFont(size=24, weight="bold"))
+        lbl_app_title = ctk.CTkLabel(header_frame, text="Pantograph", font=ctk.CTkFont(size=24, weight="bold"))
         lbl_app_title.pack(side="left")
 
         # --- TOP FRAME (Paths & General) ---
@@ -898,7 +898,7 @@ class App(ctk.CTk):
 
     def _check_dependencies(self):
         deps = [
-            ("vpipe-cli (LineForge Engine)", find_vpipe()),
+            ("vpipe-cli (Pantograph Engine)", find_vpipe()),
         ]
         for name, path in deps:
             status = "OK" if path else "NOT FOUND"
