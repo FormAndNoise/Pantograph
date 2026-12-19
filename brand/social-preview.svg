@@ -17,7 +17,7 @@
 
   <!-- Text Hierarchy -->
   <g transform="translate(440, 250)">
-    <text x="0" y="0" font-family="'Space Grotesk', sans-serif" font-size="20" font-weight="500" fill="#F07A2B" letter-spacing="2px">FORM &amp; NOISE ATELIER</text>
+    <text x="0" y="0" font-family="'Space Grotesk', sans-serif" font-size="20" font-weight="500" fill="#F07A2B" letter-spacing="2px">FORM &amp; NOISE</text>
     <text x="0" y="70" font-family="'Space Grotesk', sans-serif" font-size="72" font-weight="700" fill="#F2EEE8" letter-spacing="-2px">Pantograph</text>
     <text x="0" y="130" font-family="'Inter', sans-serif" font-size="22" font-weight="400" fill="#A8A49E">Raster in, clean vectors out. Batch line tracing with zero external dependencies.</text>
     

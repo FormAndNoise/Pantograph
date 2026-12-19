@@ -3,7 +3,7 @@
 ## 1. Product Summary & Identity
 - **Product Name**: Pantograph (formerly LineForge)
 - **Repository**: `pantograph` (Engine: `vpipe`)
-- **Model**: Loose Endorsed Family (Form & Noise Atelier)
+- **Model**: Loose Endorsed Family (Form & Noise)
 - **One-Sentence Invariant Job Line**:
   > *"Raster in, clean vectors out. Batch line tracing with zero external dependencies."*
 
