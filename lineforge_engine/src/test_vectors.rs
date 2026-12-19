@@ -104,10 +104,11 @@ mod tests {
             PathNode::Close,
         ];
         let eps = export_eps(&[nodes], 6, 6);
-        assert!(eps.contains("2 2 moveto"));
-        assert!(eps.contains("4 2 lineto"));
+        // EPS uses bottom-left origin (y' = height - y)
+        assert!(eps.contains("2 4 moveto"));
         assert!(eps.contains("4 4 lineto"));
-        assert!(eps.contains("2 4 lineto"));
+        assert!(eps.contains("4 2 lineto"));
+        assert!(eps.contains("2 2 lineto"));
         assert!(eps.contains("closepath"));
     }
 }

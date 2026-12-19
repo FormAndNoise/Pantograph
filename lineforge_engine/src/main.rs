@@ -2,10 +2,8 @@
 use std::env;
 use std::fs;
 
-use lineforge_engine::image_processing::*;
 use lineforge_engine::vectorize::*;
 use lineforge_engine::export::*;
-use lineforge_engine::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().collect();

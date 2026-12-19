@@ -36,9 +36,9 @@ Pantograph is a Windows desktop utility for batch image preprocessing, square pa
 
 ## How It Was Tested
 
+- **Rust unit tests**: All 5 tests in `lineforge_engine/src/test_vectors.rs` pass (`cargo test` in `lineforge_engine/`: `test_rgba_to_grayscale`, `test_trace_flat`, `test_trace_curved`, `test_svg_export`, `test_eps_export`) with zero compiler warnings, verified locally and in GitHub Actions.
 - **Engine build**: Verified `cargo build --release` compiles `vpipe-cli.exe` cleanly from `lineforge_engine/` with zero external crate dependencies.
 - **Manual batch runs**: Tested on Windows against PNG, JPG, WEBP, and ICO icon/artwork folders, checking stage outputs in `output/` and timestamped run logs in `logs/`.
-- **Known test debt**: `lineforge_engine/src/test_vectors.rs` contains 5 Rust unit tests; 2 currently pass (`test_rgba_to_grayscale`, `test_svg_export`) and 3 (`test_eps_export`, `test_trace_flat`, `test_trace_curved`) fail against the current engine output and are queued for remediation.
 
 ---
 

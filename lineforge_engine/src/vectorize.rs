@@ -19,108 +19,113 @@ impl Default for TraceOptions {
     }
 }
 
-/// Section 4: Full vectorization pipeline
+/// Section 4: Full vectorization pipeline using pixel-boundary contour extraction.
 pub fn trace(mask: &BinaryImage, opt: &TraceOptions) -> Vec<Vec<PathNode>> {
-    let mut visited = vec![false; mask.width * mask.height];
     let mut paths = Vec::new();
+    let loops = extract_boundary_loops(mask);
 
-    // Scan for black pixels not yet visited
-    for y in 0..mask.height {
-        for x in 0..mask.width {
-            if mask.pixels[y * mask.width + x] && !visited[y * mask.width + x] {
-                let loop_points = trace_moore_boundary(mask, x, y, &mut visited);
-                if loop_points.len() < 3 {
-                    continue;
-                }
-                let area = polygon_area(&loop_points);
-                if area < opt.turdsize {
-                    continue; // discard turd
-                }
-                let simplified = douglas_peucker(&loop_points, opt.epsilon);
-                let nodes = curve_fit(&simplified, opt);
-                paths.push(nodes);
-            }
+    for loop_points in loops {
+        if loop_points.len() < 4 {
+            continue;
+        }
+        let area = polygon_area(&loop_points);
+        if area < opt.turdsize {
+            continue; // discard speckle below turdsize threshold
+        }
+        let simplified = douglas_peucker(&loop_points, opt.epsilon);
+        let nodes = curve_fit(&simplified, opt);
+        if !nodes.is_empty() {
+            paths.push(nodes);
         }
     }
     paths
 }
 
-/// Section 4.1: Moore-Neighbor boundary tracing
-fn trace_moore_boundary(
-    mask: &BinaryImage,
-    start_x: usize,
-    start_y: usize,
-    visited: &mut [bool],
-) -> Vec<Point> {
-    let width = mask.width;
-    let height = mask.height;
+/// Section 4.1: Exact pixel-boundary (crack-following) contour extraction.
+///
+/// Each filled pixel `(x, y)` occupies the unit square `[x, x + 1] x [y, y + 1]`.
+/// Outer contours walk clockwise in screen coordinates (`y` downward); inner holes
+/// walk counter-clockwise so SVG `fill-rule="evenodd"` renders them cleanly.
+fn extract_boundary_loops(mask: &BinaryImage) -> Vec<Vec<Point>> {
+    use std::collections::HashMap;
 
-    // Directions: 0=E, 1=SE, 2=S, 3=SW, 4=W, 5=NW, 6=N, 7=NE
-    const DX: [isize; 8] = [1, 1, 0, -1, -1, -1, 0, 1];
-    const DY: [isize; 8] = [0, 1, 1, 1, 0, -1, -1, -1];
+    let w = mask.width;
+    let h = mask.height;
+    let is_filled = |x: isize, y: isize| -> bool {
+        if x < 0 || y < 0 || x >= w as isize || y >= h as isize {
+            false
+        } else {
+            mask.pixels[y as usize * w + x as usize]
+        }
+    };
 
-    let mut path = Vec::new();
-    let mut cx = start_x as isize;
-    let mut cy = start_y as isize;
-    let start_dir = 4; // start by looking west (backtrack)
-    let mut dir = start_dir;
-
-    // Find the first boundary point to start (the leftmost black pixel in the first row of the component)
-    // We start from the pixel found and move clockwise.
-    // Mark the starting pixel as visited
-    visited[start_y * width + start_x] = true;
-    path.push(Point {
-        x: cx as f64,
-        y: cy as f64,
-    });
-
-    // Moore neighbor tracing: we look at the 8 neighbors starting from the opposite of the incoming direction.
-    // Standard algorithm: we arrived from direction dir, look clockwise starting from (dir+5)%8 to find next black pixel.
-    let mut first = true;
-    loop {
-        // Determine the start of search: for the first step, look clockwise from the starting direction (W=4)
-        let search_start = if first { 0 } else { (dir + 5) % 8 };
-        first = false;
-
-        let mut next_dir = 8; // invalid
-        for i in 0..8 {
-            let ndir = (search_start + i) % 8;
-            let nx = cx + DX[ndir];
-            let ny = cy + DY[ndir];
-            if nx >= 0 && nx < width as isize && ny >= 0 && ny < height as isize {
-                if mask.pixels[ny as usize * width + nx as usize] {
-                    next_dir = ndir;
-                    break;
-                }
+    // Directed grid edges: (from_x, from_y) -> list of (to_x, to_y, dir)
+    // Directions: 0=E (+1,0), 1=S (0,+1), 2=W (-1,0), 3=N (0,-1)
+    let mut edges: HashMap<(usize, usize), Vec<(usize, usize, u8)>> = HashMap::new();
+    for y in 0..h {
+        for x in 0..w {
+            if !mask.pixels[y * w + x] {
+                continue;
+            }
+            let xi = x as isize;
+            let yi = y as isize;
+            if !is_filled(xi, yi - 1) {
+                edges.entry((x, y)).or_default().push((x + 1, y, 0));
+            }
+            if !is_filled(xi + 1, yi) {
+                edges.entry((x + 1, y)).or_default().push((x + 1, y + 1, 1));
+            }
+            if !is_filled(xi, yi + 1) {
+                edges.entry((x + 1, y + 1)).or_default().push((x, y + 1, 2));
+            }
+            if !is_filled(xi - 1, yi) {
+                edges.entry((x, y + 1)).or_default().push((x, y, 3));
             }
         }
-        if next_dir == 8 {
-            break; // isolated pixel?
-        }
-
-        // Move to the found neighbor
-        cx += DX[next_dir];
-        cy += DY[next_dir];
-        dir = next_dir;
-
-        // Mark the pixel visited
-        let idx = cy as usize * width + cx as usize;
-        if !visited[idx] {
-            visited[idx] = true;
-            path.push(Point {
-                x: cx as f64,
-                y: cy as f64,
-            });
-        } else if cx == start_x as isize && cy == start_y as isize {
-            break; // back to start
-        }
     }
 
-    // Close the loop by repeating the start point at the end (shoelace expects closed polygon)
-    if path.len() > 1 && (path.last().unwrap().x != path[0].x || path.last().unwrap().y != path[0].y) {
-        path.push(path[0]);
+    // Deterministic top-to-bottom, left-to-right starting vertices
+    let mut keys: Vec<(usize, usize)> = edges.keys().copied().collect();
+    keys.sort_by_key(|&(x, y)| (y, x));
+
+    let mut loops = Vec::new();
+    for start in keys {
+        while let Some(first_edge) = edges.get_mut(&start).and_then(|v| {
+            if v.is_empty() { None } else { Some(v.remove(0)) }
+        }) {
+            let mut pts = Vec::new();
+            pts.push(Point { x: start.0 as f64, y: start.1 as f64 });
+
+            let mut curr = (first_edge.0, first_edge.1);
+            let mut prev_dir = first_edge.2;
+            pts.push(Point { x: curr.0 as f64, y: curr.1 as f64 });
+
+            while curr != start {
+                let next_opt = edges.get_mut(&curr).and_then(|cands| {
+                    if cands.is_empty() {
+                        return None;
+                    }
+                    // Prefer right-turn (prev_dir+1), then straight (prev_dir), then left-turn (prev_dir+3)
+                    let preferred = [(prev_dir + 1) % 4, prev_dir, (prev_dir + 3) % 4, (prev_dir + 2) % 4];
+                    let pick_idx = preferred
+                        .iter()
+                        .find_map(|&d| cands.iter().position(|e| e.2 == d))
+                        .unwrap_or(0);
+                    Some(cands.remove(pick_idx))
+                });
+                match next_opt {
+                    Some((nx, ny, ndir)) => {
+                        curr = (nx, ny);
+                        prev_dir = ndir;
+                        pts.push(Point { x: curr.0 as f64, y: curr.1 as f64 });
+                    }
+                    None => break,
+                }
+            }
+            loops.push(pts);
+        }
     }
-    path
+    loops
 }
 
 /// Shoelace polygon area
@@ -218,7 +223,7 @@ fn curve_fit(points: &[Point], opt: &TraceOptions) -> Vec<PathNode> {
                 } else {
                     (v1.x * v2.x + v1.y * v2.y) / (mag1 * mag2)
                 };
-                let theta = cos_theta.acos();
+                let theta = cos_theta.clamp(-1.0, 1.0).acos();
 
                 if theta > opt.angle_threshold {
                     // Sharp corner: line to current point
