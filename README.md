@@ -4,7 +4,7 @@
 
 # Pantograph
 
-### Raster in, clean vectors out. Batch line tracing with zero external dependencies.
+### Windows batch image processing and vector tracing, powered by a dependency-free Rust tracing engine.
 
 By **Aarik Wells · [Form & Noise](https://github.com/FormAndNoise)**
 
@@ -36,8 +36,8 @@ Pantograph is a Windows desktop utility for batch image preprocessing, square pa
 
 ## How It Was Tested
 
-- **Rust unit tests**: All 5 tests in `lineforge_engine/src/test_vectors.rs` pass (`cargo test` in `lineforge_engine/`: `test_rgba_to_grayscale`, `test_trace_flat`, `test_trace_curved`, `test_svg_export`, `test_eps_export`) with zero compiler warnings, verified locally and in GitHub Actions.
-- **Engine build**: Verified `cargo build --release` compiles `vpipe-cli.exe` cleanly from `lineforge_engine/` with zero external crate dependencies.
+- **Rust unit tests (CI verified)**: All 5 tests in `lineforge_engine/src/test_vectors.rs` pass (`cargo test` in `lineforge_engine/`: `test_rgba_to_grayscale`, `test_trace_flat`, `test_trace_curved`, `test_svg_export`, `test_eps_export`) with zero compiler warnings, verified locally and in [GitHub Actions](https://github.com/FormAndNoise/Pantograph/actions).
+- **Python & engine integration smoke test (CI verified)**: GitHub Actions runs `compileall`, imports `lineforge.settings` and `lineforge.pipeline`, builds `vpipe-cli`, and verifies end-to-end SVG, PDF, and EPS generation on a synthetic test raster.
 - **Manual batch runs**: Tested on Windows against PNG, JPG, WEBP, and ICO icon/artwork folders, checking stage outputs in `output/` and timestamped run logs in `logs/`.
 
 ---

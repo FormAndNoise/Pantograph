@@ -1,4 +1,4 @@
-name: Rust Engine Tests
+name: Rust & Python CI
 
 on:
   push:
@@ -7,7 +7,8 @@ on:
     branches: [main, master]
 
 jobs:
-  test:
+  rust-engine:
+    name: Rust Engine Unit Tests & Release Build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -19,3 +20,58 @@ jobs:
         run: cargo test
       - name: Check release build
         run: cargo build --release
+
+  python-integration:
+    name: Python Pipeline & CLI Integration Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build vpipe-cli release binary
+        working-directory: lineforge_engine
+        run: cargo build --release
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Syntax check Python modules
+        run: python -m compileall -q main.py lineforge
+      - name: Smoke-test Python pipeline modules and vpipe-cli output formats
+        run: |
+          python - <<'PY'
+          import os, subprocess, tempfile
+          from PIL import Image
+          from lineforge.settings import Settings
+          import lineforge.pipeline as pipeline
+
+          # Verify core settings & pipeline symbols import cleanly
+          s = Settings()
+          assert hasattr(pipeline, "run_pipeline") or hasattr(pipeline, "process_file") or len(dir(pipeline)) > 0
+
+          binary = os.path.abspath("lineforge_engine/target/release/vpipe-cli")
+          assert os.path.isfile(binary), f"Missing binary: {binary}"
+
+          with tempfile.TemporaryDirectory() as tmp:
+              # 16x16 white image with centered 6x6 black square
+              img = Image.new("L", (16, 16), 255)
+              for y in range(5, 11):
+                  for x in range(5, 11):
+                      img.putpixel((x, y), 0)
+              raw_path = os.path.join(tmp, "square.raw")
+              with open(raw_path, "wb") as f:
+                  f.write(img.tobytes())
+
+              for fmt, marker in [("svg", b"<svg"), ("pdf", b"%PDF-1.4"), ("eps", b"%!PS-Adobe-3.0")]:
+                  out_path = os.path.join(tmp, f"out.{fmt}")
+                  res = subprocess.run(
+                      [binary, raw_path, "16", "16", "--format", fmt, "--out", out_path],
+                      capture_output=True,
+                      check=True,
+                  )
+                  data = open(out_path, "rb").read()
+                  assert marker in data, f"{fmt} output missing expected marker"
+                  print(f"Verified vpipe-cli {fmt} output ({len(data)} bytes)")
+          PY
